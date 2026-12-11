@@ -1,5 +1,87 @@
 <?php
-// Add or update this helper inside includes/functions.php
+
+/**
+ * Safely escape HTML output to prevent XSS.
+ */
+function e(?string $value): string {
+    return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
+}
+
+/**
+ * Format numeric amounts in Indian Rupees (₹).
+ */
+function formatPrice(float $amount): string {
+    return '₹' . number_format($amount, 0, '.', ',');
+}
+
+/**
+ * Convert a product or category title into a URL-friendly slug.
+ */
+function slugify(string $text): string {
+    $text = strtolower(trim($text));
+    $text = preg_replace('/[^a-z0-9]+/', '-', $text);
+    return trim($text, '-') ?: 'item';
+}
+
+/**
+ * Check whether any user is currently signed in.
+ */
+function isLoggedIn(): bool {
+    return !empty($_SESSION['user']) || !empty($_SESSION['user_id']);
+}
+
+/**
+ * Check whether the signed-in user has the 'admin' role.
+ */
+function isAdmin(): bool {
+    return (($_SESSION['user']['role'] ?? ($_SESSION['role'] ?? '')) === 'admin');
+}
+
+/**
+ * Protect admin routes by redirecting non-admin visitors.
+ */
+function requireAdmin(): void {
+    if (!isAdmin()) {
+        header('Location: /login.php');
+        exit;
+    }
+}
+
+/**
+ * Return total quantity of items currently in the session cart.
+ */
+function getCartCount(): int {
+    if (empty($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
+        return 0;
+    }
+    $total = 0;
+    foreach ($_SESSION['cart'] as $qty) {
+        $total += max(0, (int)$qty);
+    }
+    return $total;
+}
+
+/**
+ * Return total saved wishlist items for the signed-in user.
+ */
+function getWishlistCount(): int {
+    global $pdo;
+    $userId = $_SESSION['user']['id'] ?? ($_SESSION['user_id'] ?? null);
+    if (!$userId || !isset($pdo)) {
+        return 0;
+    }
+    try {
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM wishlists WHERE user_id = :uid");
+        $stmt->execute([':uid' => (int)$userId]);
+        return (int)$stmt->fetchColumn();
+    } catch (Exception $e) {
+        return 0;
+    }
+}
+
+/**
+ * Render a product card with automatic Out of Stock protection.
+ */
 function renderProductCard(array $p): void {
     $inStock = (int)($p['stock'] ?? 0) > 0;
     $img = !empty($p['image_url']) ? e($p['image_url']) : '/assets/images/placeholder.jpg';
