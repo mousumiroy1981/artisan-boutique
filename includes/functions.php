@@ -1,51 +1,47 @@
 <?php
-function e(string $str): string {
-    return htmlspecialchars($str, ENT_QUOTES, 'UTF-8');
-}
-
-function formatPrice(float $amount): string {
-    return '₹' . number_format($amount, 0);
-}
-
-function isLoggedIn(): bool {
-    return isset($_SESSION['user_id']);
-}
-
-function isAdmin(): bool {
-    return isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'admin';
-}
-
-function requireLogin(): void {
-    if (!isLoggedIn()) {
-        header('Location: /login.php');
-        exit;
-    }
-}
-
-function requireAdmin(): void {
-    if (!isAdmin()) {
-        header('Location: /login.php');
-        exit;
-    }
-}
-
-function getCartCount(): int {
-    return array_sum($_SESSION['cart'] ?? []);
-}
-
-function getWishlistCount(PDO $pdo): int {
-    if (!isLoggedIn()) {
-        return 0;
-    }
-    $stmt = $pdo->prepare("SELECT COUNT(*) FROM wishlists WHERE user_id = :uid");
-    $stmt->execute([':uid' => $_SESSION['user_id']]);
-    return (int)$stmt->fetchColumn();
-}
-
-function slugify(string $text): string {
-    $text = preg_replace('~[^\pL\d]+~u', '-', $text);
-    $text = trim($text, '-');
-    $text = strtolower($text);
-    $text = preg_replace('~[^-\w]+~', '', $text);
-    return $text ?: 'item-' . time();
+// Add or update this helper inside includes/functions.php
+function renderProductCard(array $p): void {
+    $inStock = (int)($p['stock'] ?? 0) > 0;
+    $img = !empty($p['image_url']) ? e($p['image_url']) : '/assets/images/placeholder.jpg';
+    $discount = (!empty($p['original_price']) && $p['original_price'] > $p['price'])
+        ? round((($p['original_price'] - $p['price']) / $p['original_price']) * 100)
+        : 0;
+    ?>
+    <div class="product-card">
+        <a href="/product.php?slug=<?= e($p['slug']) ?>" class="product-img-wrap">
+            <img src="<?= $img ?>" alt="<?= e($p['name']) ?>" loading="lazy">
+            <?php if (!$inStock): ?>
+                <span class="badge badge-out" style="background:#8b2635; color:#fff;">Out of Stock</span>
+            <?php elseif ($discount > 0): ?>
+                <span class="badge"><?= $discount ?>% OFF</span>
+            <?php endif; ?>
+        </a>
+        <div class="product-info">
+            <?php if (!empty($p['category_name'])): ?>
+                <span class="product-cat"><?= e($p['category_name']) ?></span>
+            <?php endif; ?>
+            <h3><a href="/product.php?slug=<?= e($p['slug']) ?>"><?= e($p['name']) ?></a></h3>
+            <div class="price-row">
+                <span class="price"><?= formatPrice((float)$p['price']) ?></span>
+                <?php if (!empty($p['original_price']) && $p['original_price'] > $p['price']): ?>
+                    <span class="orig-price"><?= formatPrice((float)$p['original_price']) ?></span>
+                <?php endif; ?>
+            </div>
+            <div style="margin-top:12px;">
+                <?php if ($inStock): ?>
+                    <form method="POST" action="/cart.php">
+                        <input type="hidden" name="action" value="add">
+                        <input type="hidden" name="product_id" value="<?= (int)$p['id'] ?>">
+                        <input type="hidden" name="quantity" value="1">
+                        <button type="submit" class="btn btn-primary" style="width:100%;">Add to Cart</button>
+                    </form>
+                <?php else: ?>
+                    <button type="button" class="btn btn-outline" disabled style="width:100%; opacity:0.55; cursor:not-allowed;">
+                        Out of Stock
+                    </button>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+    <?php
 }
