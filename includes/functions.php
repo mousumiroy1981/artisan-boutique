@@ -24,10 +24,28 @@ function slugify(string $text): string {
 }
 
 /**
+ * Return the signed-in user's ID or null.
+ */
+function currentUserId(): ?int {
+    $id = $_SESSION['user']['id'] ?? ($_SESSION['user_id'] ?? null);
+    return $id ? (int)$id : null;
+}
+
+/**
  * Check whether any user is currently signed in.
  */
 function isLoggedIn(): bool {
-    return !empty($_SESSION['user']) || !empty($_SESSION['user_id']);
+    return currentUserId() !== null;
+}
+
+/**
+ * Redirect unauthenticated visitors to the login page.
+ */
+function requireLogin(): void {
+    if (!isLoggedIn()) {
+        header('Location: /login.php');
+        exit;
+    }
 }
 
 /**
@@ -66,13 +84,13 @@ function getCartCount(): int {
  */
 function getWishlistCount(): int {
     global $pdo;
-    $userId = $_SESSION['user']['id'] ?? ($_SESSION['user_id'] ?? null);
+    $userId = currentUserId();
     if (!$userId || !isset($pdo)) {
         return 0;
     }
     try {
         $stmt = $pdo->prepare("SELECT COUNT(*) FROM wishlists WHERE user_id = :uid");
-        $stmt->execute([':uid' => (int)$userId]);
+        $stmt->execute([':uid' => $userId]);
         return (int)$stmt->fetchColumn();
     } catch (Exception $e) {
         return 0;
