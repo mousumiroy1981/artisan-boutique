@@ -52,7 +52,29 @@ function requireLogin(): void {
  * Check whether the signed-in user has the 'admin' role.
  */
 function isAdmin(): bool {
-    return (($_SESSION['user']['role'] ?? ($_SESSION['role'] ?? '')) === 'admin');
+    global $pdo;
+    $sessionRole = $_SESSION['user']['role']
+        ?? $_SESSION['role']
+        ?? $_SESSION['user_role']
+        ?? '';
+    if ($sessionRole === 'admin') {
+        return true;
+    }
+    $userId = currentUserId();
+    if ($userId && isset($pdo)) {
+        try {
+            $stmt = $pdo->prepare("SELECT role FROM profiles WHERE id = :id LIMIT 1");
+            $stmt->execute([':id' => $userId]);
+            $dbRole = (string)$stmt->fetchColumn();
+            if ($dbRole === 'admin') {
+                $_SESSION['role'] = 'admin';
+                return true;
+            }
+        } catch (Exception $e) {
+            return false;
+        }
+    }
+    return false;
 }
 
 /**
