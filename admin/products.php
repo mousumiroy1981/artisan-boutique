@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $catId = (int)($_POST['category_id'] ?? 1);
         $price = (float)($_POST['price'] ?? 0);
         $origPrice = !empty($_POST['original_price']) ? (float)$_POST['original_price'] : null;
-        $stock = (int)($_POST['stock'] ?? 10);
+        $stock = max(0, (int)($_POST['stock'] ?? 10));
         $imageUrl = trim($_POST['image_url'] ?? '');
         $desc = trim($_POST['description'] ?? '');
         $featured = isset($_POST['is_featured']) ? 1 : 0;
@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $catId = (int)($_POST['category_id'] ?? 1);
         $price = (float)($_POST['price'] ?? 0);
         $origPrice = !empty($_POST['original_price']) ? (float)$_POST['original_price'] : null;
-        $stock = (int)($_POST['stock'] ?? 10);
+        $stock = max(0, (int)($_POST['stock'] ?? 0));
         $imageUrl = trim($_POST['image_url'] ?? '');
         $desc = trim($_POST['description'] ?? '');
         $featured = isset($_POST['is_featured']) ? 1 : 0;
@@ -109,8 +109,8 @@ $products = $pdo->query("SELECT p.*, c.name AS category_name FROM products p LEF
                     <input type="number" step="1" name="original_price" value="<?= ($editProduct && $editProduct['original_price']) ? (int)$editProduct['original_price'] : '' ?>">
                 </div>
                 <div class="form-group">
-                    <label>Stock</label>
-                    <input type="number" name="stock" value="<?= $editProduct ? (int)$editProduct['stock'] : 15 ?>" required>
+                    <label>Stock (0 = Out of Stock)</label>
+                    <input type="number" min="0" name="stock" value="<?= $editProduct ? (int)$editProduct['stock'] : 15 ?>" required>
                 </div>
                 <div class="form-group" style="grid-column: 1 / -1;">
                     <label>Image URL</label>
@@ -138,13 +138,19 @@ $products = $pdo->query("SELECT p.*, c.name AS category_name FROM products p LEF
         <table class="data-table">
             <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Sale Price</th><th>Stock</th><th>Actions</th></tr></thead>
             <tbody>
-                <?php foreach ($products as $p): ?>
+                <?php foreach ($products as $p): $st = (int)$p['stock']; ?>
                     <tr>
                         <td><?= (int)$p['id'] ?></td>
                         <td><?= e($p['name']) ?></td>
                         <td><?= e($p['category_name'] ?? '-') ?></td>
                         <td><?= formatPrice((float)$p['price']) ?></td>
-                        <td><?= (int)$p['stock'] ?></td>
+                        <td>
+                            <?php if ($st <= 0): ?>
+                                <span style="color:#8b2635; font-weight:600;">0 (Out of Stock)</span>
+                            <?php else: ?>
+                                <?= $st ?>
+                            <?php endif; ?>
+                        </td>
                         <td style="display:flex; gap:8px;">
                             <a href="/admin/products.php?edit=<?= (int)$p['id'] ?>" class="btn btn-outline" style="padding:5px 10px;">Edit</a>
                             <form method="POST" onsubmit="return confirm('Delete product?');">
