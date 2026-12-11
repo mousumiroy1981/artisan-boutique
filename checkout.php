@@ -2,164 +2,153 @@
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/functions.php';
 
-if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
-    $_SESSION['cart'] = [];
+if (empty($_SESSION['cart'])) {
+    header('Location: /cart.php');
+    exit;
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = $_POST['action'] ?? '';
-    $productId = (int)($_POST['product_id'] ?? 0);
+$ids = array_map('intval', array_keys($_SESSION['cart']));
+$placeholders = implode(',', array_fill(0, count($ids), '?'));
+$stmt = $pdo->prepare("SELECT * FROM products WHERE id IN ($placeholders)");
+$stmt->execute($ids);
 
-    if ($action === 'add' && $productId > 0) {
-        $qty = max(1, (int)($_POST['quantity'] ?? 1));
-        $stmt = $pdo->prepare("SELECT id, name, stock FROM products WHERE id = :id");
-        $stmt->execute([':id' => $productId]);
-        $prod = $stmt->fetch();
-
-        $available = (int)($prod['stock'] ?? 0);
-        if (!$prod || $available <= 0) {
-            $_SESSION['flash_error'] = 'Sorry, this item is currently out of stock.';
-            header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? '/shop.php'));
-            exit;
-        }
-
-        $currentInCart = (int)($_SESSION['cart'][$productId] ?? 0);
-        $newQty = min($currentInCart + $qty, $available);
-        $_SESSION['cart'][$productId] = $newQty;
-
-        if ($currentInCart + $qty > $available) {
-            $_SESSION['flash_error'] = "Only {$available} unit(s) of {$prod['name']} are available. Cart updated to maximum stock.";
-        }
-        header('Location: /cart.php');
-        exit;
-    }
-
-    if ($action === 'update' && $productId > 0) {
-        $qty = (int)($_POST['quantity'] ?? 0);
-        if ($qty <= 0) {
-            unset($_SESSION['cart'][$productId]);
-        } else {
-            $stmt = $pdo->prepare("SELECT name, stock FROM products WHERE id = :id");
-            $stmt->execute([':id' => $productId]);
-            $prod = $stmt->fetch();
-            $available = (int)($prod['stock'] ?? 0);
-
-            if (!$prod || $available <= 0) {
-                unset($_SESSION['cart'][$productId]);
-                $_SESSION['flash_error'] = 'An item in your cart went out of stock and was removed.';
-            } else {
-                $_SESSION['cart'][$productId] = min($qty, $available);
-                if ($qty > $available) {
-                    $_SESSION['flash_error'] = "Adjusted {$prod['name']} to maximum available stock ({$available}).";
-                }
-            }
-        }
-        header('Location: /cart.php');
-        exit;
-    }
-
-    if ($action === 'remove' && $productId > 0) {
-        unset($_SESSION['cart'][$productId]);
-        header('Location: /cart.php');
-        exit;
-    }
-}
-
-// Re-sync session cart against live database stock on page load
 $cartItems = [];
 $subtotal = 0.0;
-
-if (!empty($_SESSION['cart'])) {
-    $ids = array_map('intval', array_keys($_SESSION['cart']));
-    $placeholders = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = $pdo->prepare("SELECT * FROM products WHERE id IN ($placeholders)");
-    $stmt->execute($ids);
-    $dbProducts = [];
-    foreach ($stmt->fetchAll() as $row) {
-        $dbProducts[(int)$row['id']] = $row;
+foreach ($stmt->fetchAll() as $row) {
+    $id = (int)$row['id'];
+    $qty = (int)($_SESSION['cart'][$id] ?? 0);
+    if ((int)$row['stock'] <= 0 || $qty <= 0) {
+        unset($_SESSION['cart'][$id]);
+        $_SESSION['flash_error'] = "{$row['name']} is out of stock and was removed from your cart.";
+        header('Location: /cart.php');
+        exit;
     }
+    $qty = min($qty, (int)$row['stock']);
+    $lineTotal = (float)$row['price'] * $qty;
+    $subtotal += $lineTotal;
+    $cartItems[] = [
+        'id' => $id,
+        'name' => $row['name'],
+        'price' => (float)$row['price'],
+        'qty' => $qty,
+        'line_total' => $lineTotal,
+    ];
+}
 
-    foreach ($_SESSION['cart'] as $id => $qty) {
-        $id = (int)$id;
-        if (!isset($dbProducts[$id]) || (int)$dbProducts[$id]['stock'] <= 0) {
-            unset($_SESSION['cart'][$id]);
-            $_SESSION['flash_error'] = 'One or more out-of-stock items were removed from your cart.';
-            continue;
+$error = '';
+$discount = 0.0;
+$promoCode = trim($_POST['promo_code'] ?? '');
+if (strcasecmp($promoCode, 'ART10') === 0) {
+    $discount = round($subtotal * 0.10, 2);
+}
+$total = max(0, $subtotal - $discount);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
+    $customerName = trim($_POST['customer_name'] ?? '');
+    $customerEmail = trim($_POST['customer_email'] ?? '');
+    $shippingAddress = trim($_POST['shipping_address'] ?? '');
+
+    if ($customerName === '' || $customerEmail === '' || $shippingAddress === '') {
+        $error = 'Please fill in all required shipping fields.';
+    } else {
+        $pdo->beginTransaction();
+        try {
+            // 1. Re-verify stock inside transaction & deduct inventory
+            foreach ($cartItems as $item) {
+                $lockStmt = $pdo->prepare("SELECT name, stock FROM products WHERE id = :id FOR UPDATE");
+                $lockStmt->execute([':id' => $item['id']]);
+                $liveProd = $lockStmt->fetch();
+
+                if (!$liveProd || (int)$liveProd['stock'] < $item['qty']) {
+                    throw new Exception("Sorry, {$item['name']} does not have enough stock remaining.");
+                }
+
+                $deductStmt = $pdo->prepare("UPDATE products SET stock = stock - :qty WHERE id = :id");
+                $deductStmt->execute([
+                    ':qty' => $item['qty'],
+                    ':id'  => $item['id'],
+                ]);
+            }
+
+            // 2. Insert order record
+            $userId = $_SESSION['user']['id'] ?? null;
+            $orderStmt = $pdo->prepare("
+                INSERT INTO orders (user_id, customer_name, customer_email, shipping_address, total_amount, status)
+                VALUES (:uid, :name, :email, :addr, :total, 'pending')
+            ");
+            $orderStmt->execute([
+                ':uid'   => $userId,
+                ':name'  => $customerName,
+                ':email' => $customerEmail,
+                ':addr'  => $shippingAddress,
+                ':total' => $total,
+            ]);
+            $orderId = (int)$pdo->lastInsertId();
+
+            // 3. Insert order line items
+            $itemStmt = $pdo->prepare("
+                INSERT INTO order_items (order_id, product_id, quantity, price)
+                VALUES (:oid, :pid, :qty, :price)
+            ");
+            foreach ($cartItems as $item) {
+                $itemStmt->execute([
+                    ':oid'   => $orderId,
+                    ':pid'   => $item['id'],
+                    ':qty'   => $item['qty'],
+                    ':price' => $item['price'],
+                ]);
+            }
+
+            $pdo->commit();
+            $_SESSION['cart'] = [];
+            header("Location: /order-success.php?id={$orderId}");
+            exit;
+        } catch (Exception $e) {
+            $pdo->rollBack();
+            $error = $e->getMessage();
         }
-        $maxStock = (int)$dbProducts[$id]['stock'];
-        if ($qty > $maxStock) {
-            $qty = $maxStock;
-            $_SESSION['cart'][$id] = $qty;
-        }
-        $lineTotal = (float)$dbProducts[$id]['price'] * $qty;
-        $subtotal += $lineTotal;
-        $cartItems[] = [
-            'product' => $dbProducts[$id],
-            'qty' => $qty,
-            'line_total' => $lineTotal,
-        ];
     }
 }
 
-$pageTitle = 'Shopping Cart | Artisan & Co.';
+$pageTitle = 'Checkout | Artisan & Co.';
 require_once __DIR__ . '/includes/header.php';
 ?>
 <section class="section">
     <div class="container">
-        <h2>Your Shopping Cart</h2>
+        <h2>Checkout</h2>
 
-        <?php if (!empty($_SESSION['flash_error'])): ?>
-            <div class="alert alert-error" style="margin:16px 0;">
-                <?= e($_SESSION['flash_error']) ?>
-            </div>
-            <?php unset($_SESSION['flash_error']); ?>
+        <?php if ($error !== ''): ?>
+            <div class="alert alert-error" style="margin:16px 0;"><?= e($error) ?></div>
         <?php endif; ?>
 
-        <?php if (empty($cartItems)): ?>
-            <p style="margin:24px 0;">Your cart is empty.</p>
-            <a href="/shop.php" class="btn btn-primary">Explore Collection</a>
-        <?php else: ?>
-            <table class="data-table" style="margin-top:20px;">
-                <thead>
-                    <tr>
-                        <th>Product</th>
-                        <th>Price</th>
-                        <th>Quantity</th>
-                        <th>Total</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($cartItems as $entry): $p = $entry['product']; ?>
-                        <tr>
-                            <td><?= e($p['name']) ?></td>
-                            <td><?= formatPrice((float)$p['price']) ?></td>
-                            <td>
-                                <form method="POST" style="display:flex; gap:6px; align-items:center;">
-                                    <input type="hidden" name="action" value="update">
-                                    <input type="hidden" name="product_id" value="<?= (int)$p['id'] ?>">
-                                    <input type="number" name="quantity" value="<?= (int)$entry['qty'] ?>" min="1" max="<?= (int)$p['stock'] ?>" style="width:65px; padding:6px;">
-                                    <button type="submit" class="btn btn-outline" style="padding:6px 10px;">Update</button>
-                                </form>
-                            </td>
-                            <td><?= formatPrice($entry['line_total']) ?></td>
-                            <td>
-                                <form method="POST">
-                                    <input type="hidden" name="action" value="remove">
-                                    <input type="hidden" name="product_id" value="<?= (int)$p['id'] ?>">
-                                    <button type="submit" class="btn btn-outline" style="padding:6px 10px;">Remove</button>
-                                </form>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-
-            <div style="margin-top:24px; text-align:right;">
-                <p style="font-size:1.2rem; font-weight:600; margin-bottom:14px;">Subtotal: <?= formatPrice($subtotal) ?></p>
-                <a href="/checkout.php" class="btn btn-primary">Proceed to Checkout</a>
+        <form method="POST" class="form-card" style="max-width:600px; margin-top:20px;">
+            <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" name="customer_name" value="<?= e($_SESSION['user']['name'] ?? '') ?>" required>
             </div>
-        <?php endif; ?>
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" name="customer_email" value="<?= e($_SESSION['user']['email'] ?? '') ?>" required>
+            </div>
+            <div class="form-group">
+                <label>Shipping Address</label>
+                <textarea name="shipping_address" rows="3" required></textarea>
+            </div>
+            <div class="form-group">
+                <label>Promo Code (Optional — try ART10)</label>
+                <input type="text" name="promo_code" value="<?= e($promoCode) ?>">
+            </div>
+
+            <div style="margin:18px 0; padding-top:14px; border-top:1px solid #e5e0d8;">
+                <p>Subtotal: <strong><?= formatPrice($subtotal) ?></strong></p>
+                <?php if ($discount > 0): ?>
+                    <p style="color:#2d6a4f;">Promo Discount (10%): <strong>-<?= formatPrice($discount) ?></strong></p>
+                <?php endif; ?>
+                <p style="font-size:1.2rem; margin-top:6px;">Total Payable: <strong><?= formatPrice($total) ?></strong></p>
+            </div>
+
+            <button type="submit" name="place_order" value="1" class="btn btn-primary" style="width:100%;">Place Order</button>
+        </form>
     </div>
 </section>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
