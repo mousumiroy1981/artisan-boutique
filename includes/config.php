@@ -59,6 +59,4 @@ try {
         . 'The shop is temporarily unavailable. Please try again in a few minutes.</div>');
 }
 
-if (!isset($_SESSION['cart'])) {
-    $_SESSION['cart'] = [];
-}
+// The cart is set up on first use by cart() in functions.php

@@ -1,103 +1,39 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
 
-if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
-    $_SESSION['cart'] = [];
-}
+$cart = cart();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     $productId = (int)($_POST['product_id'] ?? 0);
 
-    if ($action === 'add' && $productId > 0) {
-        $qty = max(1, (int)($_POST['quantity'] ?? 1));
-        $stmt = $pdo->prepare("SELECT id, name, stock FROM products WHERE id = :id");
-        $stmt->execute([':id' => $productId]);
-        $prod = $stmt->fetch();
-
-        $available = (int)($prod['stock'] ?? 0);
-        if (!$prod || $available <= 0) {
-            setFlash('Sorry, this item is currently out of stock.', 'error');
-            redirectBack('/shop.php');
-            exit;
-        }
-
-        $currentInCart = (int)($_SESSION['cart'][$productId] ?? 0);
-        $newQty = min($currentInCart + $qty, $available);
-        $_SESSION['cart'][$productId] = $newQty;
-
-        if ($currentInCart + $qty > $available) {
-            setFlash("Only {$available} unit(s) of {$prod['name']} are available. Cart updated to maximum stock.", 'error');
-        }
-        header('Location: /cart.php');
-        exit;
-    }
-
-    if ($action === 'update' && $productId > 0) {
-        $qty = (int)($_POST['quantity'] ?? 0);
-        if ($qty <= 0) {
-            unset($_SESSION['cart'][$productId]);
-        } else {
-            $stmt = $pdo->prepare("SELECT name, stock FROM products WHERE id = :id");
-            $stmt->execute([':id' => $productId]);
-            $prod = $stmt->fetch();
-            $available = (int)($prod['stock'] ?? 0);
-
-            if (!$prod || $available <= 0) {
-                unset($_SESSION['cart'][$productId]);
-                setFlash('An item in your cart went out of stock and was removed.', 'error');
-            } else {
-                $_SESSION['cart'][$productId] = min($qty, $available);
-                if ($qty > $available) {
-                    setFlash("Adjusted {$prod['name']} to maximum available stock ({$available}).", 'error');
-                }
+    if ($productId > 0) {
+        if ($action === 'add') {
+            try {
+                $warning = $cart->add($productId, (int)($_POST['quantity'] ?? 1));
+            } catch (RuntimeException $e) {
+                setFlash($e->getMessage(), 'error');
+                redirectBack('/shop.php');
             }
+        } elseif ($action === 'update') {
+            $warning = $cart->update($productId, (int)($_POST['quantity'] ?? 0));
+        } elseif ($action === 'remove') {
+            $cart->remove($productId);
         }
-        header('Location: /cart.php');
-        exit;
+        if (!empty($warning)) {
+            setFlash($warning, 'error');
+        }
     }
-
-    if ($action === 'remove' && $productId > 0) {
-        unset($_SESSION['cart'][$productId]);
-        header('Location: /cart.php');
-        exit;
-    }
+    header('Location: /cart.php');
+    exit;
 }
 
-// Re-sync session cart against live database stock on page load
-$cartItems = [];
-$subtotal = 0.0;
-
-if (!empty($_SESSION['cart'])) {
-    $ids = array_map('intval', array_keys($_SESSION['cart']));
-    $placeholders = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = $pdo->prepare("SELECT * FROM products WHERE id IN ($placeholders)");
-    $stmt->execute($ids);
-    $dbProducts = [];
-    foreach ($stmt->fetchAll() as $row) {
-        $dbProducts[(int)$row['id']] = $row;
-    }
-
-    foreach ($_SESSION['cart'] as $id => $qty) {
-        $id = (int)$id;
-        if (!isset($dbProducts[$id]) || (int)$dbProducts[$id]['stock'] <= 0) {
-            unset($_SESSION['cart'][$id]);
-            setFlash('One or more out-of-stock items were removed from your cart.', 'error');
-            continue;
-        }
-        $maxStock = (int)$dbProducts[$id]['stock'];
-        if ($qty > $maxStock) {
-            $qty = $maxStock;
-            $_SESSION['cart'][$id] = $qty;
-        }
-        $lineTotal = (float)$dbProducts[$id]['price'] * $qty;
-        $subtotal += $lineTotal;
-        $cartItems[] = [
-            'product' => $dbProducts[$id],
-            'qty' => $qty,
-            'line_total' => $lineTotal,
-        ];
-    }
+// Check the cart against current stock on every page load
+$result = $cart->lines();
+$cartItems = $result['lines'];
+$subtotal = $result['subtotal'];
+if ($result['removed']) {
+    setFlash('One or more out-of-stock items were removed from your cart.', 'error');
 }
 
 $pageTitle = 'Shopping Cart | Artisan & Co.';

@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS orders (
     customer_email VARCHAR(180) NOT NULL,
     shipping_address TEXT NOT NULL,
     coupon_code VARCHAR(40) NULL,
+    coupon_percent DECIMAL(5, 2) NULL, -- % off the order was placed with
     discount_amount DECIMAL(10, 2) DEFAULT 0.00,
     total_amount DECIMAL(10, 2) NOT NULL,
     status VARCHAR(40) DEFAULT 'Confirmed',

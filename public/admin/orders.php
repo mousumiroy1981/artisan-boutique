@@ -8,29 +8,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         if ($action === 'cancel_item') {
-            cancelOrderItems($pdo, $orderId, [(int)($_POST['item_id'] ?? 0)]);
+            orderService()->cancel($orderId, [(int)($_POST['item_id'] ?? 0)]);
             setFlash("Item cancelled from order #{$orderId}; its stock was added back.");
         } else {
-            $newStatus = trim($_POST['status'] ?? '');
-            $current = $pdo->prepare("SELECT status FROM orders WHERE id = :id");
-            $current->execute([':id' => $orderId]);
-            $currentStatus = $current->fetchColumn();
-
-            if ($currentStatus === false || !in_array($newStatus, ORDER_STATUSES, true)) {
-                setFlash('Unknown order or status.', 'error');
-            } elseif ($newStatus === $currentStatus) {
-                setFlash("Order #{$orderId} is already {$newStatus}.");
-            } elseif ($currentStatus === 'Cancelled') {
-                // Stock was already returned; re-opening would need it taken out again
-                setFlash("Order #{$orderId} is cancelled and cannot be re-opened. Ask the customer to place a new order.", 'error');
-            } elseif ($newStatus === 'Cancelled') {
-                cancelOrderItems($pdo, $orderId);
-                setFlash("Order #{$orderId} cancelled; all its stock was added back.");
-            } else {
-                $pdo->prepare("UPDATE orders SET status = :status WHERE id = :id")
-                    ->execute([':status' => $newStatus, ':id' => $orderId]);
-                setFlash("Order #{$orderId} marked {$newStatus}.");
-            }
+            setFlash(orderService()->changeStatus($orderId, trim($_POST['status'] ?? '')));
         }
     } catch (PDOException $e) {
         error_log('Admin order update error: ' . $e->getMessage());
@@ -44,8 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $pageTitle = 'Manage Orders | Admin';
 require_once __DIR__ . '/../../includes/header.php';
-$orders = $pdo->query("SELECT * FROM orders ORDER BY created_at DESC, id DESC")->fetchAll();
-$itemsByOrder = getOrderItems($pdo, array_column($orders, 'id'));
+$orders = orderRepo()->all();
+$itemsByOrder = orderRepo()->itemsByOrder(array_column($orders, 'id'));
 ?>
 <section class="section">
     <div class="container">

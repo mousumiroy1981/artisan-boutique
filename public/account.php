@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
     $orderId = (int)($_POST['order_id'] ?? 0);
     $itemId = isset($_POST['item_id']) ? (int)$_POST['item_id'] : null;
     try {
-        cancelOrderItems($pdo, $orderId, $itemId !== null ? [$itemId] : null, $userId);
+        orderService()->cancel($orderId, $itemId !== null ? [$itemId] : null, $userId);
         setFlash($itemId !== null
             ? "The item was cancelled from order #{$orderId}."
             : "Order #{$orderId} was cancelled.");
@@ -26,10 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
 $pageTitle = 'My Account | Artisan & Co.';
 require_once __DIR__ . '/../includes/header.php';
 
-$stmt = $pdo->prepare("SELECT * FROM orders WHERE user_id = :uid ORDER BY created_at DESC, id DESC");
-$stmt->execute([':uid' => $userId]);
-$orders = $stmt->fetchAll();
-$itemsByOrder = getOrderItems($pdo, array_column($orders, 'id'));
+$orders = orderRepo()->forCustomer($userId);
+$itemsByOrder = orderRepo()->itemsByOrder(array_column($orders, 'id'));
 ?>
 <section class="section">
     <div class="container">

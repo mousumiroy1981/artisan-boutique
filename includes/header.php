@@ -52,7 +52,7 @@ $wishlistCount = getWishlistCount();
                 ♡ <span class="count-dot"><?= $wishlistCount ?></span>
             </a>
             <a href="/cart.php" class="icon-badge" title="Shopping Cart">
-                🛒 <span class="count-dot"><?= getCartCount() ?></span>
+                🛒 <span class="count-dot"><?= cart()->count() ?></span>
             </a>
             <?php if (isLoggedIn()): ?>
                 <a href="/account.php" class="btn-pill-green">My Account</a>

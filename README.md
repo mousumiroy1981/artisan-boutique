@@ -25,13 +25,26 @@ includes/
   settings.php       shop rules in one place: coupon, shipping threshold, order statuses, Gemini model
   bootstrap.php      loaded first by every page: settings, session, database, CSRF check
   config.php         database connection, secure session cookie, friendly error page
-  functions.php      shared helpers (sign-in, CSRF, messages, pricing, orders)
+  functions.php      shared helpers (sign-in, CSRF, messages)
+  Repo/              all SQL for products and orders (ProductRepo, OrderRepo)
+  Service/           shop rules: Pricing, Cart, OrderService (place, cancel + restock, status)
   header.php, footer.php
   partials/          reusable HTML: product card, one-time message
 database/schema.sql  table definitions
+tests/               automated tests (see below)
 ```
 Every POST form must include `<?= csrfField() ?>`; `bootstrap.php` rejects forms without it.
 
 ## Run locally
 Double-click `start-local.command` (needs `.env` with `DEV_DB_NAME` set to a test database).
 It serves `public/` at http://localhost:8081 and refuses to start against the live database.
+
+## Tests
+```
+tests/run.sh                          # unit + integration tests
+tests/run.sh http://localhost:8081    # ... plus the page smoke test on a running site
+```
+- `tests/unit.php`: pricing, cart and checkout-form rules (no database).
+- `tests/integration.php`: placing and cancelling orders, restocking, status changes, on the
+  test database (`DEV_DB_NAME`). It refuses to run against the live database and removes what it creates.
+- `tests/smoke.php <site>`: loads every page as a visitor and checks for errors (read-only, safe on live).
