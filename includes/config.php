@@ -3,6 +3,18 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// Never show internal error details (file paths, SQL) to visitors.
+// The full error goes to the server log (Render: Logs tab) instead.
+set_exception_handler(function (Throwable $e) {
+    error_log('Uncaught ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    if (!headers_sent()) {
+        http_response_code(500);
+    }
+    echo '<div style="font-family:sans-serif; padding:48px 20px; text-align:center;">'
+        . 'Sorry, something went wrong on our side. Please try again, or '
+        . '<a href="/index.php">return to the home page</a>.</div>';
+});
+
 $dbHost = getenv('DB_HOST') ?: 'localhost';
 $dbPort = getenv('DB_PORT') ?: '4000';
 $dbName = getenv('DB_NAME') ?: 'test';
@@ -19,8 +31,11 @@ $options = [
     PDO::ATTR_EMULATE_PREPARES => false,
 ];
 
-if (file_exists('/etc/ssl/certs/ca-certificates.crt')) {
-    $options[PDO::MYSQL_ATTR_SSL_CA] = '/etc/ssl/certs/ca-certificates.crt';
+// TLS certificate bundle for TiDB Cloud. Render (Debian) has the default path;
+// on a local Mac set DB_SSL_CA=/etc/ssl/cert.pem in .env.
+$sslCa = getenv('DB_SSL_CA') ?: '/etc/ssl/certs/ca-certificates.crt';
+if (file_exists($sslCa)) {
+    $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
 }
 
 try {

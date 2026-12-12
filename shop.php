@@ -11,8 +11,12 @@ $sql = "SELECT p.*, c.name AS category_name FROM products p LEFT JOIN categories
 $params = [];
 
 if ($search !== '') {
-    $sql .= " AND (p.name LIKE :q OR p.description LIKE :q)";
-    $params[':q'] = "%{$search}%";
+    // Case-insensitive search (the database compares text case-sensitively).
+    // Each placeholder may be used only once (native prepared statements).
+    $like = '%' . mb_strtolower($search, 'UTF-8') . '%';
+    $sql .= " AND (LOWER(p.name) LIKE :q_name OR LOWER(p.description) LIKE :q_desc)";
+    $params[':q_name'] = $like;
+    $params[':q_desc'] = $like;
 }
 if ($catSlug !== '') {
     $sql .= " AND c.slug = :slug";
