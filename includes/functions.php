@@ -53,28 +53,43 @@ function requireLogin(): void {
  */
 function isAdmin(): bool {
     global $pdo;
-    $sessionRole = $_SESSION['user']['role']
-        ?? $_SESSION['role']
-        ?? $_SESSION['user_role']
-        ?? '';
-    if ($sessionRole === 'admin') {
-        return true;
-    }
+    // Always read the role from the database (once per page), so removing
+    // someone's admin rights takes effect immediately, not at their next login.
+    static $cache = [];
     $userId = currentUserId();
-    if ($userId && isset($pdo)) {
+    if (!$userId || !isset($pdo)) {
+        return false;
+    }
+    if (!array_key_exists($userId, $cache)) {
         try {
             $stmt = $pdo->prepare("SELECT role FROM profiles WHERE id = :id LIMIT 1");
             $stmt->execute([':id' => $userId]);
-            $dbRole = (string)$stmt->fetchColumn();
-            if ($dbRole === 'admin') {
-                $_SESSION['role'] = 'admin';
-                return true;
-            }
+            $cache[$userId] = ((string)$stmt->fetchColumn() === 'admin');
         } catch (Exception $e) {
-            return false;
+            $cache[$userId] = false;
         }
     }
-    return false;
+    return $cache[$userId];
+}
+
+/**
+ * Protection against forged form submissions (CSRF): every form that changes
+ * something includes csrfField(), and its handler calls verifyCsrf().
+ */
+function csrfToken(): string {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function csrfField(): string {
+    return '<input type="hidden" name="csrf_token" value="' . e(csrfToken()) . '">';
+}
+
+function verifyCsrf(): bool {
+    $sent = $_POST['csrf_token'] ?? '';
+    return is_string($sent) && $sent !== '' && hash_equals(csrfToken(), $sent);
 }
 
 /**

@@ -19,6 +19,7 @@ $revenue = $pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE 
                 <a href="/admin/categories.php" class="btn btn-outline">Manage Categories</a>
                 <a href="/admin/orders.php" class="btn btn-outline">Manage Orders</a>
                 <a href="/admin/chatbot.php" class="btn btn-outline">Manage Chatbot</a>
+                <a href="/admin/users.php" class="btn btn-outline">Manage Users</a>
             </div>
         </div>
         <div class="product-grid">
