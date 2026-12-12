@@ -43,17 +43,24 @@ $saved = $stmt->fetchAll();
                     <article class="product-card">
                         <div class="product-thumb-wrap">
                             <img src="<?= e($item['image_url']) ?>" alt="<?= e($item['name']) ?>">
+                            <?php if ((int)$item['stock'] <= 0): ?>
+                                <span class="stock-badge">Out of Stock</span>
+                            <?php endif; ?>
                         </div>
                         <div class="product-info">
                             <a href="/product.php?slug=<?= e($item['slug']) ?>" class="product-name"><?= e($item['name']) ?></a>
                             <div class="product-bottom-row" style="margin-top:14px;">
                                 <span class="price-sale"><?= formatPrice((float)$item['price']) ?></span>
                                 <div style="display:flex; gap:6px;">
-                                    <form method="POST" action="/cart.php">
-                                        <input type="hidden" name="action" value="add">
-                                        <input type="hidden" name="product_id" value="<?= (int)$item['id'] ?>">
-                                        <button type="submit" class="btn-cart-sm">Add</button>
-                                    </form>
+                                    <?php if ((int)$item['stock'] > 0): ?>
+                                        <form method="POST" action="/cart.php">
+                                            <input type="hidden" name="action" value="add">
+                                            <input type="hidden" name="product_id" value="<?= (int)$item['id'] ?>">
+                                            <button type="submit" class="btn-cart-sm">Add</button>
+                                        </form>
+                                    <?php else: ?>
+                                        <button type="button" class="btn-cart-sm" disabled>Out of Stock</button>
+                                    <?php endif; ?>
                                     <form method="POST" action="/wishlist.php">
                                         <input type="hidden" name="product_id" value="<?= (int)$item['id'] ?>">
                                         <input type="hidden" name="remove" value="1">

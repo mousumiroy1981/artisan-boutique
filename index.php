@@ -2,7 +2,7 @@
 $pageTitle = 'Artisan & Co. | Handmade with Love';
 require_once __DIR__ . '/includes/header.php';
 
-$categories = $pdo->query("SELECT * FROM categories ORDER BY id ASC LIMIT 7")->fetchAll();
+$categories = $pdo->query("SELECT * FROM categories ORDER BY id ASC")->fetchAll();
 $featured = $pdo->query("SELECT * FROM products WHERE is_featured = 1 ORDER BY id ASC LIMIT 4")->fetchAll();
 ?>
 
@@ -75,6 +75,9 @@ $featured = $pdo->query("SELECT * FROM products WHERE is_featured = 1 ORDER BY i
                         <a href="/product.php?slug=<?= e($item['slug']) ?>">
                             <img src="<?= e($item['image_url']) ?>" alt="<?= e($item['name']) ?>">
                         </a>
+                        <?php if ((int)$item['stock'] <= 0): ?>
+                            <span class="stock-badge">Out of Stock</span>
+                        <?php endif; ?>
                         <form method="POST" action="/wishlist.php">
                             <input type="hidden" name="product_id" value="<?= (int)$item['id'] ?>">
                             <button type="submit" class="wishlist-float-btn" title="Save to Wishlist">&hearts;</button>
@@ -92,11 +95,15 @@ $featured = $pdo->query("SELECT * FROM products WHERE is_featured = 1 ORDER BY i
                                     <span class="price-mrp"><?= formatPrice((float)$item['original_price']) ?></span>
                                 <?php endif; ?>
                             </div>
-                            <form method="POST" action="/cart.php">
-                                <input type="hidden" name="action" value="add">
-                                <input type="hidden" name="product_id" value="<?= (int)$item['id'] ?>">
-                                <button type="submit" class="btn-cart-sm">🛒 Add to Cart</button>
-                            </form>
+                            <?php if ((int)$item['stock'] > 0): ?>
+                                <form method="POST" action="/cart.php">
+                                    <input type="hidden" name="action" value="add">
+                                    <input type="hidden" name="product_id" value="<?= (int)$item['id'] ?>">
+                                    <button type="submit" class="btn-cart-sm">🛒 Add to Cart</button>
+                                </form>
+                            <?php else: ?>
+                                <button type="button" class="btn-cart-sm" disabled>Out of Stock</button>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </article>

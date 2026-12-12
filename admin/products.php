@@ -7,7 +7,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'create') {
         $name = trim($_POST['name'] ?? '');
-        $catId = (int)($_POST['category_id'] ?? 1);
+        $catId = (int)($_POST['category_id'] ?? 0) ?: null;
         $price = (float)($_POST['price'] ?? 0);
         $origPrice = !empty($_POST['original_price']) ? (float)$_POST['original_price'] : null;
         $stock = max(0, (int)($_POST['stock'] ?? 10));
@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'update') {
         $id = (int)($_POST['id'] ?? 0);
         $name = trim($_POST['name'] ?? '');
-        $catId = (int)($_POST['category_id'] ?? 1);
+        $catId = (int)($_POST['category_id'] ?? 0) ?: null;
         $price = (float)($_POST['price'] ?? 0);
         $origPrice = !empty($_POST['original_price']) ? (float)$_POST['original_price'] : null;
         $stock = max(0, (int)($_POST['stock'] ?? 0));
@@ -98,6 +98,7 @@ $products = $pdo->query("SELECT p.*, c.name AS category_name FROM products p LEF
                                 <?= e($c['name']) ?>
                             </option>
                         <?php endforeach; ?>
+                        <option value="0" <?= ($editProduct && $editProduct['category_id'] === null) ? 'selected' : '' ?>>— No category —</option>
                     </select>
                 </div>
                 <div class="form-group">

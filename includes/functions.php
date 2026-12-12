@@ -87,6 +87,125 @@ function requireAdmin(): void {
     }
 }
 
+/** Order statuses, in the order an order moves through them. */
+const ORDER_STATUSES = ['Confirmed', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
+
+/** Customers may cancel only before the parcel is shipped. */
+const CUSTOMER_CANCELLABLE_STATUSES = ['Confirmed', 'Packed'];
+
+/**
+ * Store a one-time message to show on the next page.
+ */
+function setFlash(string $message, string $type = 'success'): void {
+    $_SESSION['flash'] = ['message' => $message, 'type' => $type];
+}
+
+/**
+ * Print (and clear) the one-time message, if any.
+ */
+function renderFlash(): void {
+    if (empty($_SESSION['flash'])) {
+        return;
+    }
+    $flash = $_SESSION['flash'];
+    unset($_SESSION['flash']);
+    $class = $flash['type'] === 'error' ? 'alert alert-error' : 'alert';
+    echo '<div class="' . $class . '">' . e($flash['message']) . '</div>';
+}
+
+/**
+ * Cancel items of an order and put their quantity back into stock.
+ *
+ * $itemIds = null cancels every item still active (the whole order).
+ * $customerId set: the order must belong to that customer and must not be
+ * shipped yet. Admin calls pass null and may cancel at any stage.
+ * Returns how many items were cancelled. Throws RuntimeException with a
+ * message that is safe to show to the user.
+ */
+function cancelOrderItems(PDO $pdo, int $orderId, ?array $itemIds = null, ?int $customerId = null): int {
+    $pdo->beginTransaction();
+    try {
+        $orderStmt = $pdo->prepare("SELECT id, user_id, status, coupon_code FROM orders WHERE id = :id FOR UPDATE");
+        $orderStmt->execute([':id' => $orderId]);
+        $order = $orderStmt->fetch();
+
+        if (!$order || ($customerId !== null && (int)$order['user_id'] !== $customerId)) {
+            throw new RuntimeException('Order not found.');
+        }
+        if ($order['status'] === 'Cancelled') {
+            throw new RuntimeException("Order #{$orderId} is already cancelled.");
+        }
+        if ($customerId !== null && !in_array($order['status'], CUSTOMER_CANCELLABLE_STATUSES, true)) {
+            throw new RuntimeException("Order #{$orderId} is already {$order['status']} and can no longer be cancelled. Please contact us for help.");
+        }
+
+        $itemStmt = $pdo->prepare("SELECT id, product_id, quantity FROM order_items WHERE order_id = :oid AND status = 'Active' FOR UPDATE");
+        $itemStmt->execute([':oid' => $orderId]);
+        $toCancel = [];
+        foreach ($itemStmt->fetchAll() as $item) {
+            if ($itemIds === null || in_array((int)$item['id'], $itemIds, true)) {
+                $toCancel[] = $item;
+            }
+        }
+        if (!$toCancel) {
+            throw new RuntimeException('That item is already cancelled.');
+        }
+
+        $markStmt = $pdo->prepare("UPDATE order_items SET status = 'Cancelled' WHERE id = :id");
+        $restockStmt = $pdo->prepare("UPDATE products SET stock = stock + :qty WHERE id = :pid");
+        foreach ($toCancel as $item) {
+            $markStmt->execute([':id' => $item['id']]);
+            // product_id is NULL if the product was deleted; nothing to restock then
+            if ($item['product_id'] !== null) {
+                $restockStmt->execute([':qty' => (int)$item['quantity'], ':pid' => (int)$item['product_id']]);
+            }
+        }
+
+        recalculateOrderTotal($pdo, $orderId, $order['coupon_code']);
+        $pdo->commit();
+        return count($toCancel);
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+}
+
+/**
+ * Recompute an order's discount and total from its active items.
+ * When no active items remain, the order becomes Cancelled.
+ */
+function recalculateOrderTotal(PDO $pdo, int $orderId, ?string $couponCode): void {
+    $sumStmt = $pdo->prepare("SELECT COALESCE(SUM(quantity * unit_price), 0) FROM order_items WHERE order_id = :oid AND status = 'Active'");
+    $sumStmt->execute([':oid' => $orderId]);
+    $subtotal = (float)$sumStmt->fetchColumn();
+
+    $discount = (strtoupper((string)$couponCode) === 'ART10') ? round($subtotal * 0.10, 2) : 0.0;
+    $total = max(0, $subtotal - $discount);
+
+    $sql = "UPDATE orders SET discount_amount = :disc, total_amount = :total"
+         . ($subtotal <= 0 ? ", status = 'Cancelled'" : '')
+         . " WHERE id = :id";
+    $pdo->prepare($sql)->execute([':disc' => $discount, ':total' => $total, ':id' => $orderId]);
+}
+
+/**
+ * Fetch the items of the given orders, grouped by order id.
+ */
+function getOrderItems(PDO $pdo, array $orderIds): array {
+    if (!$orderIds) {
+        return [];
+    }
+    $orderIds = array_map('intval', $orderIds);
+    $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
+    $stmt = $pdo->prepare("SELECT * FROM order_items WHERE order_id IN ($placeholders) ORDER BY id");
+    $stmt->execute($orderIds);
+    $grouped = [];
+    foreach ($stmt->fetchAll() as $item) {
+        $grouped[(int)$item['order_id']][] = $item;
+    }
+    return $grouped;
+}
+
 /**
  * Return total quantity of items currently in the session cart.
  */

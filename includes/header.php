@@ -60,6 +60,7 @@ $wishlistCount = getWishlistCount($pdo);
                 <?php if (isAdmin()): ?>
                     <a href="/admin/index.php" class="btn-pill-gold">Admin</a>
                 <?php endif; ?>
+                <a href="/logout.php" class="btn-pill-outline">Logout</a>
             <?php else: ?>
                 <a href="/login.php" class="btn-pill-green">Login / Register</a>
             <?php endif; ?>
