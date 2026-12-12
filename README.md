@@ -17,3 +17,21 @@ A full-stack PHP 8.2 + MySQL e-commerce web application built for deployment on 
    ```sql
    UPDATE profiles SET role = 'admin' WHERE email = 'your@email.com';
    ```
+
+## Code layout
+```
+public/              the only folder the web server serves (pages, admin/, assets/)
+includes/
+  settings.php       shop rules in one place: coupon, shipping threshold, order statuses, Gemini model
+  bootstrap.php      loaded first by every page: settings, session, database, CSRF check
+  config.php         database connection, secure session cookie, friendly error page
+  functions.php      shared helpers (sign-in, CSRF, messages, pricing, orders)
+  header.php, footer.php
+  partials/          reusable HTML: product card, one-time message
+database/schema.sql  table definitions
+```
+Every POST form must include `<?= csrfField() ?>`; `bootstrap.php` rejects forms without it.
+
+## Run locally
+Double-click `start-local.command` (needs `.env` with `DEV_DB_NAME` set to a test database).
+It serves `public/` at http://localhost:8081 and refuses to start against the live database.

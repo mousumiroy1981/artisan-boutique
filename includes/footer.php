@@ -42,8 +42,8 @@
             <div class="brand-lockup footer-brand">
                 <span class="brand-palette">🎨</span>
                 <div>
-                    <div class="brand-name" style="color:#fff;">Artisan <span>&amp;</span> Co.</div>
-                    <div class="brand-tagline" style="color:#D6C4A8;">Create • Decorate • Inspire</div>
+                    <div class="brand-name text-white">Artisan <span>&amp;</span> Co.</div>
+                    <div class="brand-tagline text-sand">Create • Decorate • Inspire</div>
                 </div>
             </div>
             <p class="footer-desc">Curated handmade décor, botanical resin lamps, crochet keepsakes, and DIY craft kits created with love by independent artisans.</p>
@@ -71,8 +71,8 @@
 
         <div>
             <h4>Subscribe to Our Newsletter</h4>
-            <p class="footer-desc" style="margin-bottom:12px;">Get 10% off your first handcrafted order and early access to new studio drops.</p>
-            <form class="newsletter-form" onsubmit="event.preventDefault(); alert('Thank you for subscribing! Use code ART10 at checkout.'); this.reset();">
+            <p class="footer-desc mb-12">Get <?= COUPON_PERCENT ?>% off your first handcrafted order and early access to new studio drops.</p>
+            <form class="newsletter-form" data-thanks="Thank you for subscribing! Use code <?= e(COUPON_CODE) ?> at checkout.">
                 <input type="email" placeholder="Your email address" required>
                 <button type="submit">Subscribe</button>
             </form>

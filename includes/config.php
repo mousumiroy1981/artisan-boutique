@@ -1,5 +1,17 @@
 <?php
+// Session cookie: not readable by JavaScript, not sent by other sites' forms,
+// and HTTPS-only on the live site (Render forwards HTTPS as X-Forwarded-Proto).
 if (session_status() === PHP_SESSION_NONE) {
+    $isHttps = ($_SERVER['HTTPS'] ?? '') === 'on'
+        || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+    ini_set('session.use_strict_mode', '1');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path'     => '/',
+        'secure'   => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
@@ -42,7 +54,9 @@ try {
     $pdo = new PDO($dsn, $dbUser, $dbPass, $options);
 } catch (PDOException $e) {
     error_log('DB Error: ' . $e->getMessage());
-    die('Unable to connect to the database. Please verify your Render environment variables.');
+    http_response_code(503);
+    die('<div style="font-family:sans-serif; padding:48px 20px; text-align:center;">'
+        . 'The shop is temporarily unavailable. Please try again in a few minutes.</div>');
 }
 
 if (!isset($_SESSION['cart'])) {

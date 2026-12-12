@@ -1,6 +1,5 @@
 <?php
-require_once __DIR__ . '/includes/config.php';
-require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 
 if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
     $_SESSION['cart'] = [];
@@ -18,8 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $available = (int)($prod['stock'] ?? 0);
         if (!$prod || $available <= 0) {
-            $_SESSION['flash_error'] = 'Sorry, this item is currently out of stock.';
-            header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? '/shop.php'));
+            setFlash('Sorry, this item is currently out of stock.', 'error');
+            redirectBack('/shop.php');
             exit;
         }
 
@@ -28,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['cart'][$productId] = $newQty;
 
         if ($currentInCart + $qty > $available) {
-            $_SESSION['flash_error'] = "Only {$available} unit(s) of {$prod['name']} are available. Cart updated to maximum stock.";
+            setFlash("Only {$available} unit(s) of {$prod['name']} are available. Cart updated to maximum stock.", 'error');
         }
         header('Location: /cart.php');
         exit;
@@ -46,11 +45,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!$prod || $available <= 0) {
                 unset($_SESSION['cart'][$productId]);
-                $_SESSION['flash_error'] = 'An item in your cart went out of stock and was removed.';
+                setFlash('An item in your cart went out of stock and was removed.', 'error');
             } else {
                 $_SESSION['cart'][$productId] = min($qty, $available);
                 if ($qty > $available) {
-                    $_SESSION['flash_error'] = "Adjusted {$prod['name']} to maximum available stock ({$available}).";
+                    setFlash("Adjusted {$prod['name']} to maximum available stock ({$available}).", 'error');
                 }
             }
         }
@@ -83,7 +82,7 @@ if (!empty($_SESSION['cart'])) {
         $id = (int)$id;
         if (!isset($dbProducts[$id]) || (int)$dbProducts[$id]['stock'] <= 0) {
             unset($_SESSION['cart'][$id]);
-            $_SESSION['flash_error'] = 'One or more out-of-stock items were removed from your cart.';
+            setFlash('One or more out-of-stock items were removed from your cart.', 'error');
             continue;
         }
         $maxStock = (int)$dbProducts[$id]['stock'];
@@ -102,24 +101,17 @@ if (!empty($_SESSION['cart'])) {
 }
 
 $pageTitle = 'Shopping Cart | Artisan & Co.';
-require_once __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/../includes/header.php';
 ?>
 <section class="section">
     <div class="container">
         <h2>Your Shopping Cart</h2>
 
-        <?php if (!empty($_SESSION['flash_error'])): ?>
-            <div class="alert alert-error" style="margin:16px 0;">
-                <?= e($_SESSION['flash_error']) ?>
-            </div>
-            <?php unset($_SESSION['flash_error']); ?>
-        <?php endif; ?>
-
         <?php if (empty($cartItems)): ?>
-            <p style="margin:24px 0;">Your cart is empty.</p>
+            <p class="my-24">Your cart is empty.</p>
             <a href="/shop.php" class="btn btn-primary">Explore Collection</a>
         <?php else: ?>
-            <table class="data-table" style="margin-top:20px;">
+            <table class="data-table mt-20">
                 <thead>
                     <tr>
                         <th>Product</th>
@@ -135,19 +127,21 @@ require_once __DIR__ . '/includes/header.php';
                             <td><?= e($p['name']) ?></td>
                             <td><?= formatPrice((float)$p['price']) ?></td>
                             <td>
-                                <form method="POST" style="display:flex; gap:6px; align-items:center;">
+                                <form class="flex gap-6 items-center" method="POST">
+                                    <?= csrfField() ?>
                                     <input type="hidden" name="action" value="update">
                                     <input type="hidden" name="product_id" value="<?= (int)$p['id'] ?>">
-                                    <input type="number" name="quantity" value="<?= (int)$entry['qty'] ?>" min="1" max="<?= (int)$p['stock'] ?>" style="width:65px; padding:6px;">
-                                    <button type="submit" class="btn btn-outline" style="padding:6px 10px;">Update</button>
+                                    <input class="qty-input-sm" type="number" name="quantity" value="<?= (int)$entry['qty'] ?>" min="1" max="<?= (int)$p['stock'] ?>">
+                                    <button type="submit" class="btn btn-outline btn-xs">Update</button>
                                 </form>
                             </td>
                             <td><?= formatPrice($entry['line_total']) ?></td>
                             <td>
                                 <form method="POST">
+                                    <?= csrfField() ?>
                                     <input type="hidden" name="action" value="remove">
                                     <input type="hidden" name="product_id" value="<?= (int)$p['id'] ?>">
-                                    <button type="submit" class="btn btn-outline" style="padding:6px 10px;">Remove</button>
+                                    <button type="submit" class="btn btn-outline btn-xs">Remove</button>
                                 </form>
                             </td>
                         </tr>
@@ -155,11 +149,11 @@ require_once __DIR__ . '/includes/header.php';
                 </tbody>
             </table>
 
-            <div style="margin-top:24px; text-align:right;">
-                <p style="font-size:1.2rem; font-weight:600; margin-bottom:14px;">Subtotal: <?= formatPrice($subtotal) ?></p>
+            <div class="mt-24 text-right">
+                <p class="text-lg fw-600 mb-14">Subtotal: <?= formatPrice($subtotal) ?></p>
                 <a href="/checkout.php" class="btn btn-primary">Proceed to Checkout</a>
             </div>
         <?php endif; ?>
     </div>
 </section>
-<?php require_once __DIR__ . '/includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>

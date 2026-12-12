@@ -7,10 +7,14 @@ RUN docker-php-ext-install pdo pdo_mysql mysqli \
 # never displayed to visitors.
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
+# Only public/ is served by Apache. includes/ (settings, database code,
+# templates) sits beside it, out of reach of the web: pages load it with
+# __DIR__ . '/../includes/...'.
 WORKDIR /var/www/html
-COPY . /var/www/html/
+COPY public/ /var/www/html/
+COPY includes/ /var/www/includes/
 
-RUN chown -R www-data:www-data /var/www/html \
-    && chmod -R 755 /var/www/html
+RUN chown -R www-data:www-data /var/www/html /var/www/includes \
+    && chmod -R 755 /var/www/html /var/www/includes
 
 EXPOSE 80

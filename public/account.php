@@ -1,6 +1,5 @@
 <?php
-require_once __DIR__ . '/includes/config.php';
-require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 requireLogin();
 
 $userId = currentUserId();
@@ -25,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
 }
 
 $pageTitle = 'My Account | Artisan & Co.';
-require_once __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/../includes/header.php';
 
 $stmt = $pdo->prepare("SELECT * FROM orders WHERE user_id = :uid ORDER BY created_at DESC, id DESC");
 $stmt->execute([':uid' => $userId]);
@@ -37,17 +36,16 @@ $itemsByOrder = getOrderItems($pdo, array_column($orders, 'id'));
         <div class="section-header-row">
             <div>
                 <h2>Welcome, <?= e($_SESSION['user_name'] ?? '') ?></h2>
-                <p style="color:var(--muted);"><?= e($_SESSION['user_email'] ?? '') ?></p>
+                <p class="text-muted"><?= e($_SESSION['user_email'] ?? '') ?></p>
             </div>
-            <div style="display:flex; gap:10px;">
+            <div class="flex gap-10">
                 <a href="/wishlist.php" class="btn btn-outline">Wishlist</a>
                 <a href="/logout.php" class="btn btn-primary">Logout</a>
             </div>
         </div>
 
-        <?php renderFlash(); ?>
 
-        <h3 style="font-family:var(--serif); color:var(--forest); margin-bottom:14px;">Order History</h3>
+        <h3 class="heading-serif mb-14">Order History</h3>
         <?php if (empty($orders)): ?>
             <div class="alert">No orders yet.</div>
         <?php else: ?>
@@ -60,7 +58,7 @@ $itemsByOrder = getOrderItems($pdo, array_column($orders, 'id'));
                         $items = $itemsByOrder[$oid] ?? [];
                         $activeCount = count(array_filter($items, fn($i) => $i['status'] === 'Active'));
                     ?>
-                        <tr style="vertical-align:top;">
+                        <tr class="align-top">
                             <td>#<?= $oid ?></td>
                             <td><?= date('M j, Y', strtotime($o['created_at'])) ?></td>
                             <td>
@@ -73,6 +71,7 @@ $itemsByOrder = getOrderItems($pdo, array_column($orders, 'id'));
                                             </span>
                                             <?php if ($canCancel && !$cancelled && $activeCount > 1): ?>
                                                 <form method="POST" onsubmit="return confirm(<?= e(json_encode('Cancel ' . $item['product_name'] . ' from this order?')) ?>);">
+                                                    <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="cancel">
                                                     <input type="hidden" name="order_id" value="<?= $oid ?>">
                                                     <input type="hidden" name="item_id" value="<?= (int)$item['id'] ?>">
@@ -87,12 +86,13 @@ $itemsByOrder = getOrderItems($pdo, array_column($orders, 'id'));
                             <td>
                                 <?= formatPrice((float)$o['total_amount']) ?>
                                 <?php if ((float)$o['discount_amount'] > 0): ?>
-                                    <br><small style="color:var(--muted);"><?= e($o['coupon_code'] ?? '') ?> −<?= formatPrice((float)$o['discount_amount']) ?></small>
+                                    <br><small class="text-muted"><?= e($o['coupon_code'] ?? '') ?> −<?= formatPrice((float)$o['discount_amount']) ?></small>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($canCancel): ?>
                                     <form method="POST" onsubmit="return confirm('Cancel the whole order #<?= $oid ?>?');">
+                                        <?= csrfField() ?>
                                         <input type="hidden" name="action" value="cancel">
                                         <input type="hidden" name="order_id" value="<?= $oid ?>">
                                         <button type="submit" class="btn btn-outline btn-sm">Cancel order</button>
@@ -103,8 +103,8 @@ $itemsByOrder = getOrderItems($pdo, array_column($orders, 'id'));
                     <?php endforeach; ?>
                 </tbody>
             </table>
-            <p style="color:var(--muted); font-size:0.85rem; margin-top:10px;">Orders can be cancelled until they are shipped.</p>
+            <p class="text-muted text-sm mt-10">Orders can be cancelled until they are shipped.</p>
         <?php endif; ?>
     </div>
 </section>
-<?php require_once __DIR__ . '/includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>

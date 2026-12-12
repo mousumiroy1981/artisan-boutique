@@ -1,6 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../../includes/bootstrap.php';
 requireAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -64,7 +63,7 @@ if (isset($_GET['edit'])) {
 }
 
 $pageTitle = 'Manage Products | Admin';
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../../includes/header.php';
 
 $categories = $pdo->query("SELECT * FROM categories ORDER BY name")->fetchAll();
 $products = $pdo->query("SELECT p.*, c.name AS category_name FROM products p LEFT JOIN categories c ON p.category_id = c.id ORDER BY p.id DESC")->fetchAll();
@@ -76,11 +75,12 @@ $products = $pdo->query("SELECT p.*, c.name AS category_name FROM products p LEF
             <a href="/admin/index.php" class="btn btn-outline">&larr; Dashboard</a>
         </div>
 
-        <div class="form-card" style="max-width:none; margin-bottom:36px;">
-            <h3 style="font-family:var(--serif); color:var(--forest); margin-bottom:14px;">
+        <div class="form-card card-wide mb-36">
+            <h3 class="heading-serif mb-14">
                 <?= $editProduct ? 'Edit Product #' . (int)$editProduct['id'] : 'Add New Product' ?>
             </h3>
-            <form method="POST" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:14px;">
+            <form class="admin-form-grid" method="POST">
+                <?= csrfField() ?>
                 <input type="hidden" name="action" value="<?= $editProduct ? 'update' : 'create' ?>">
                 <?php if ($editProduct): ?>
                     <input type="hidden" name="id" value="<?= (int)$editProduct['id'] ?>">
@@ -113,20 +113,20 @@ $products = $pdo->query("SELECT p.*, c.name AS category_name FROM products p LEF
                     <label>Stock (0 = Out of Stock)</label>
                     <input type="number" min="0" name="stock" value="<?= $editProduct ? (int)$editProduct['stock'] : 15 ?>" required>
                 </div>
-                <div class="form-group" style="grid-column: 1 / -1;">
+                <div class="form-group span-all">
                     <label>Image URL</label>
                     <input type="text" name="image_url" value="<?= e($editProduct['image_url'] ?? '') ?>" required>
                 </div>
-                <div class="form-group" style="grid-column: 1 / -1;">
+                <div class="form-group span-all">
                     <label>Description</label>
                     <textarea name="description" rows="2" required><?= e($editProduct['description'] ?? '') ?></textarea>
                 </div>
-                <div style="grid-column: 1 / -1; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <div class="span-all flex justify-between items-center gap-10">
                     <label>
                         <input type="checkbox" name="is_featured" value="1" <?= ($editProduct && (int)$editProduct['is_featured'] === 1) ? 'checked' : '' ?>>
                         Feature on Homepage
                     </label>
-                    <div style="display:flex; gap:10px;">
+                    <div class="flex gap-10">
                         <?php if ($editProduct): ?>
                             <a href="/admin/products.php" class="btn btn-outline">Cancel</a>
                         <?php endif; ?>
@@ -147,17 +147,18 @@ $products = $pdo->query("SELECT p.*, c.name AS category_name FROM products p LEF
                         <td><?= formatPrice((float)$p['price']) ?></td>
                         <td>
                             <?php if ($st <= 0): ?>
-                                <span style="color:#8b2635; font-weight:600;">0 (Out of Stock)</span>
+                                <span class="text-danger fw-600">0 (Out of Stock)</span>
                             <?php else: ?>
                                 <?= $st ?>
                             <?php endif; ?>
                         </td>
-                        <td style="display:flex; gap:8px;">
-                            <a href="/admin/products.php?edit=<?= (int)$p['id'] ?>" class="btn btn-outline" style="padding:5px 10px;">Edit</a>
+                        <td class="flex gap-8">
+                            <a href="/admin/products.php?edit=<?= (int)$p['id'] ?>" class="btn btn-outline btn-xxs">Edit</a>
                             <form method="POST" onsubmit="return confirm('Delete product?');">
+                                <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
-                                <button type="submit" class="btn btn-outline" style="padding:5px 10px;">Delete</button>
+                                <button type="submit" class="btn btn-outline btn-xxs">Delete</button>
                             </form>
                         </td>
                     </tr>
@@ -166,4 +167,4 @@ $products = $pdo->query("SELECT p.*, c.name AS category_name FROM products p LEF
         </table>
     </div>
 </section>
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../../includes/footer.php'; ?>

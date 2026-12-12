@@ -1,6 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../../includes/bootstrap.php';
 requireAdmin();
 
 // Categories linked from the top menu in includes/header.php
@@ -65,7 +64,7 @@ if (isset($_GET['edit'])) {
 }
 
 $pageTitle = 'Manage Categories | Admin';
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../../includes/header.php';
 
 $categories = $pdo->query("
     SELECT c.*, COUNT(p.id) AS product_count
@@ -80,13 +79,13 @@ $categories = $pdo->query("
             <h2>Manage Categories</h2>
             <a href="/admin/index.php" class="btn btn-outline">&larr; Dashboard</a>
         </div>
-        <?php renderFlash(); ?>
 
-        <div class="form-card" style="max-width:none; margin-bottom:36px;">
-            <h3 style="font-family:var(--serif); color:var(--forest); margin-bottom:14px;">
+        <div class="form-card card-wide mb-36">
+            <h3 class="heading-serif mb-14">
                 <?= $editCategory ? 'Edit Category: ' . e($editCategory['name']) : 'Add New Category' ?>
             </h3>
-            <form method="POST" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:14px;">
+            <form class="admin-form-grid admin-form-grid-240" method="POST">
+                <?= csrfField() ?>
                 <input type="hidden" name="action" value="<?= $editCategory ? 'update' : 'create' ?>">
                 <?php if ($editCategory): ?>
                     <input type="hidden" name="id" value="<?= (int)$editCategory['id'] ?>">
@@ -99,20 +98,20 @@ $categories = $pdo->query("
                     <label>Web address (slug) — leave empty to make it from the name</label>
                     <input type="text" name="slug" value="<?= e($editCategory['slug'] ?? '') ?>" placeholder="e.g. wall-art">
                 </div>
-                <div class="form-group" style="grid-column: 1 / -1;">
+                <div class="form-group span-all">
                     <label>Image URL (e.g. /assets/images/wall-art.jpg or https://…)</label>
                     <input type="text" name="image_url" value="<?= e($editCategory['image_url'] ?? '') ?>">
                 </div>
-                <div class="form-group" style="grid-column: 1 / -1;">
+                <div class="form-group span-all">
                     <label>Description</label>
                     <textarea name="description" rows="2"><?= e($editCategory['description'] ?? '') ?></textarea>
                 </div>
                 <?php if ($editCategory && in_array($editCategory['slug'], MENU_CATEGORY_SLUGS, true)): ?>
-                    <p style="grid-column: 1 / -1; color:#b5651d; font-size:0.85rem;">
+                    <p class="span-all text-warning text-sm">
                         This category is linked from the top menu. If you change its slug, tell your developer so the menu link can be updated.
                     </p>
                 <?php endif; ?>
-                <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end; gap:10px;">
+                <div class="span-all flex justify-end gap-10">
                     <?php if ($editCategory): ?>
                         <a href="/admin/categories.php" class="btn btn-outline">Cancel</a>
                     <?php endif; ?>
@@ -134,20 +133,21 @@ $categories = $pdo->query("
                     <tr>
                         <td>
                             <?php if (!empty($c['image_url'])): ?>
-                                <img src="<?= e($c['image_url']) ?>" alt="" style="width:56px; height:40px; object-fit:cover; border-radius:6px;">
+                                <img class="thumb-xs" src="<?= e($c['image_url']) ?>" alt="">
                             <?php endif; ?>
                         </td>
                         <td>
                             <strong><?= e($c['name']) ?></strong>
                             <?php if (in_array($c['slug'], MENU_CATEGORY_SLUGS, true)): ?>
-                                <br><small style="color:var(--muted);">In top menu</small>
+                                <br><small class="text-muted">In top menu</small>
                             <?php endif; ?>
                         </td>
-                        <td><a href="/shop.php?category=<?= e($c['slug']) ?>" style="text-decoration:underline;"><?= e($c['slug']) ?></a></td>
+                        <td><a class="link-underline" href="/shop.php?category=<?= e($c['slug']) ?>"><?= e($c['slug']) ?></a></td>
                         <td><?= $pc ?></td>
-                        <td style="display:flex; gap:8px;">
+                        <td class="flex gap-8">
                             <a href="/admin/categories.php?edit=<?= $cid ?>" class="btn btn-outline btn-sm">Edit</a>
                             <form method="POST" onsubmit="return confirm(<?= e(json_encode($confirmText)) ?>);">
+                                <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="id" value="<?= $cid ?>">
                                 <button type="submit" class="btn btn-outline btn-sm">Delete</button>
@@ -159,4 +159,4 @@ $categories = $pdo->query("
         </table>
     </div>
 </section>
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../../includes/footer.php'; ?>

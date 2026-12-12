@@ -1,6 +1,5 @@
 <?php
-require_once __DIR__ . '/includes/config.php';
-require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 header('Content-Type: application/json');
 
 $payload = json_decode(file_get_contents('php://input'), true);
@@ -30,7 +29,7 @@ foreach ($products as $p) {
     }
 }
 
-// Call Google Gemini 3.8 Flash API
+// Ask Google Gemini (model set in includes/settings.php)
 if (!empty($geminiApiKey)) {
     $catalogText = "Products:\n";
     foreach ($products as $p) {
@@ -41,9 +40,9 @@ if (!empty($geminiApiKey)) {
         $faqText .= "- {$f['question']}: {$f['answer']}\n";
     }
 
-    $systemPrompt = "You are the friendly Artisan & Co. Assistant. Answer customer questions in 2 short sentences using only the catalog and policies below. Mention promo code ART10 (10% off) and free shipping above ₹999 when relevant.\n\n" . $catalogText . $faqText;
+    $systemPrompt = "You are the friendly Artisan & Co. Assistant. Answer customer questions in 2 short sentences using only the catalog and policies below. Mention promo code " . COUPON_CODE . " (" . COUPON_PERCENT . "% off) and free shipping above " . formatPrice(FREE_SHIPPING_THRESHOLD) . " when relevant.\n\n" . $catalogText . $faqText;
 
-    $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" . urlencode($geminiApiKey);
+    $url = "https://generativelanguage.googleapis.com/v1beta/models/" . rawurlencode(GEMINI_MODEL) . ":generateContent";
     $body = [
         'system_instruction' => ['parts' => [['text' => $systemPrompt]]],
         'contents' => [['role' => 'user', 'parts' => [['text' => $userMessage]]]],
@@ -54,7 +53,8 @@ if (!empty($geminiApiKey)) {
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_POST => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        // The key goes in a header, not the URL, so it never appears in logs
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-goog-api-key: ' . $geminiApiKey],
         CURLOPT_POSTFIELDS => json_encode($body),
         CURLOPT_TIMEOUT => 15
     ]);
@@ -81,7 +81,7 @@ foreach ($faqs as $faq) {
 }
 
 echo json_encode([
-    'reply' => 'Sure! Here are some popular handmade items from our studio, or ask me about offers (ART10), shipping, and order tracking.',
+    'reply' => 'Sure! Here are some popular handmade items from our studio, or ask me about offers (' . COUPON_CODE . '), shipping, and order tracking.',
     'products' => array_slice(array_map(fn($p) => [
         'name' => $p['name'],
         'slug' => $p['slug'],

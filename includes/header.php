@@ -1,9 +1,8 @@
 <?php
-require_once __DIR__ . '/config.php';
-require_once __DIR__ . '/functions.php';
-$pageTitle = $pageTitle ?? 'Artisan & Co. | Create • Decorate • Inspire';
+require_once __DIR__ . '/bootstrap.php';
+$pageTitle = $pageTitle ?? SHOP_NAME . ' | Create • Decorate • Inspire';
 $currentPage = basename($_SERVER['PHP_SELF']);
-$wishlistCount = getWishlistCount($pdo);
+$wishlistCount = getWishlistCount();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -21,7 +20,7 @@ $wishlistCount = getWishlistCount($pdo);
 <!-- Tier 1: Top Forest-Green Promo Bar -->
 <div class="top-promo-bar">
     <div class="container promo-inner">
-        <div>🎁 Free Shipping on orders above ₹999 &nbsp;|&nbsp; Use code: <strong>ART10</strong> for 10% OFF</div>
+        <div>🎁 Free Shipping on orders above <?= formatPrice(FREE_SHIPPING_THRESHOLD) ?> &nbsp;|&nbsp; Use code: <strong><?= e(COUPON_CODE) ?></strong> for <?= COUPON_PERCENT ?>% OFF</div>
         <div class="promo-links">
             <a href="/account.php">Track Order</a>
             <span>|</span>
@@ -81,3 +80,4 @@ $wishlistCount = getWishlistCount($pdo);
     </nav>
 </header>
 <main>
+<?php renderFlash(); ?>

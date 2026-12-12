@@ -1,6 +1,5 @@
 <?php
-require_once __DIR__ . '/includes/config.php';
-require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 
 if (empty($_SESSION['cart'])) {
     header('Location: /cart.php');
@@ -19,7 +18,7 @@ foreach ($stmt->fetchAll() as $row) {
     $qty = (int)($_SESSION['cart'][$id] ?? 0);
     if ((int)$row['stock'] <= 0 || $qty <= 0) {
         unset($_SESSION['cart'][$id]);
-        $_SESSION['flash_error'] = "{$row['name']} is out of stock and was removed from your cart.";
+        setFlash("{$row['name']} is out of stock and was removed from your cart.", 'error');
         header('Location: /cart.php');
         exit;
     }
@@ -41,13 +40,9 @@ if (empty($cartItems)) {
 }
 
 $error = '';
-$discount = 0.0;
 $promoCode = strtoupper(trim($_POST['promo_code'] ?? ''));
-$appliedCoupon = null;
-if ($promoCode === 'ART10') {
-    $discount = round($subtotal * 0.10, 2);
-    $appliedCoupon = 'ART10';
-} elseif ($promoCode !== '' && isset($_POST['apply_coupon'])) {
+[$discount, $appliedCoupon] = couponDiscount($subtotal, $promoCode);
+if ($promoCode !== '' && $appliedCoupon === null && isset($_POST['apply_coupon'])) {
     $error = 'Sorry, that promo code is not valid.';
 }
 $total = max(0, $subtotal - $discount);
@@ -131,17 +126,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['place_order'])) {
 }
 
 $pageTitle = 'Checkout | Artisan & Co.';
-require_once __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/../includes/header.php';
 ?>
 <section class="section">
     <div class="container">
         <h2>Checkout</h2>
 
         <?php if ($error !== ''): ?>
-            <div class="alert alert-error" style="margin:16px 0;"><?= e($error) ?></div>
+            <div class="alert alert-error my-16"><?= e($error) ?></div>
         <?php endif; ?>
 
-        <form method="POST" class="form-card" style="max-width:600px; margin-top:20px;">
+        <form method="POST" class="form-card checkout-card mt-20">
+            <?= csrfField() ?>
             <div class="form-group">
                 <label>Full Name</label>
                 <input type="text" name="customer_name" value="<?= e($customerName) ?>" required>
@@ -155,23 +151,23 @@ require_once __DIR__ . '/includes/header.php';
                 <textarea name="shipping_address" rows="3" required><?= e($shippingAddress) ?></textarea>
             </div>
             <div class="form-group">
-                <label>Promo Code (Optional — try ART10)</label>
-                <div style="display:flex; gap:8px;">
-                    <input type="text" name="promo_code" value="<?= e($promoCode) ?>" placeholder="ART10">
+                <label>Promo Code (Optional — try <?= e(COUPON_CODE) ?>)</label>
+                <div class="flex gap-8">
+                    <input type="text" name="promo_code" value="<?= e($promoCode) ?>" placeholder="<?= e(COUPON_CODE) ?>">
                     <button type="submit" name="apply_coupon" value="1" class="btn btn-outline" formnovalidate>Apply</button>
                 </div>
             </div>
 
-            <div style="margin:18px 0; padding-top:14px; border-top:1px solid #e5e0d8;">
+            <div class="totals-box">
                 <p>Subtotal: <strong><?= formatPrice($subtotal) ?></strong></p>
                 <?php if ($discount > 0): ?>
-                    <p style="color:#2d6a4f;">Promo Discount (10%): <strong>-<?= formatPrice($discount) ?></strong></p>
+                    <p class="text-success">Promo Discount (<?= COUPON_PERCENT ?>%): <strong>-<?= formatPrice($discount) ?></strong></p>
                 <?php endif; ?>
-                <p style="font-size:1.2rem; margin-top:6px;">Total Payable: <strong><?= formatPrice($total) ?></strong></p>
+                <p class="text-lg mt-6">Total Payable: <strong><?= formatPrice($total) ?></strong></p>
             </div>
 
-            <button type="submit" name="place_order" value="1" class="btn btn-primary" style="width:100%;">Place Order</button>
+            <button type="submit" name="place_order" value="1" class="btn btn-primary w-full">Place Order</button>
         </form>
     </div>
 </section>
-<?php require_once __DIR__ . '/includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>

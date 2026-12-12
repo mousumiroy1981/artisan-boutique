@@ -1,4 +1,13 @@
 document.addEventListener('DOMContentLoaded', () => {
+    // Footer newsletter form (no back end yet: just thank the visitor)
+    document.querySelectorAll('.newsletter-form').forEach(f => {
+        f.addEventListener('submit', (e) => {
+            e.preventDefault();
+            alert(f.dataset.thanks || 'Thank you for subscribing!');
+            f.reset();
+        });
+    });
+
     const toggle = document.getElementById('assistantToggle');
     const panel = document.getElementById('assistantPanel');
     const closeBtn = document.getElementById('assistantClose');
@@ -49,7 +58,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     const card = document.createElement('a');
                     card.className = 'chat-mini-card';
                     card.href = `/product.php?slug=${encodeURIComponent(p.slug)}`;
-                    card.innerHTML = `<img src="${p.image_url}" alt=""><div>${p.name}<br>₹${p.price}</div>`;
+                    // Built with textContent, so product text can never inject HTML
+                    const img = document.createElement('img');
+                    img.src = p.image_url;
+                    img.alt = '';
+                    const label = document.createElement('div');
+                    label.append(String(p.name), document.createElement('br'), '₹' + String(p.price));
+                    card.append(img, label);
                     strip.appendChild(card);
                 });
                 botBubble.appendChild(strip);

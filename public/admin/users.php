@@ -1,6 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../../includes/bootstrap.php';
 requireAdmin();
 
 $myId = currentUserId();
@@ -10,9 +9,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
     try {
-        if (!verifyCsrf()) {
-            throw new RuntimeException('Your session expired. Please try again.');
-        }
         if ($targetId === $myId) {
             throw new RuntimeException('You cannot change your own role. Ask another admin to do it.');
         }
@@ -47,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $pageTitle = 'Manage Users | Admin';
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../../includes/header.php';
 
 $users = $pdo->query("
     SELECT p.id, p.full_name, p.email, p.role, p.created_at, COUNT(o.id) AS order_count
@@ -62,12 +58,11 @@ $adminCount = count(array_filter($users, fn($u) => $u['role'] === 'admin'));
         <div class="section-header-row">
             <div>
                 <h2>Manage Users</h2>
-                <p style="color:var(--muted);"><?= count($users) ?> accounts · <?= $adminCount ?> admin<?= $adminCount === 1 ? '' : 's' ?></p>
+                <p class="text-muted"><?= count($users) ?> accounts · <?= $adminCount ?> admin<?= $adminCount === 1 ? '' : 's' ?></p>
             </div>
             <a href="/admin/index.php" class="btn btn-outline">&larr; Dashboard</a>
         </div>
-        <?php renderFlash(); ?>
-        <p style="color:var(--muted); font-size:0.88rem; margin-bottom:14px;">
+        <p class="text-muted text-note mb-14">
             To add an admin, ask the person to register on the site first, then click <strong>Make admin</strong> next to their account.
         </p>
 
@@ -80,20 +75,20 @@ $adminCount = count(array_filter($users, fn($u) => $u['role'] === 'admin'));
                     $isMe = $uid === $myId;
                 ?>
                     <tr>
-                        <td><strong><?= e($u['full_name']) ?></strong><?= $isMe ? ' <small style="color:var(--muted);">(you)</small>' : '' ?></td>
+                        <td><strong><?= e($u['full_name']) ?></strong><?= $isMe ? ' <small class="text-muted">(you)</small>' : '' ?></td>
                         <td><?= e($u['email']) ?></td>
                         <td><?= date('M j, Y', strtotime($u['created_at'])) ?></td>
                         <td><?= (int)$u['order_count'] ?></td>
                         <td>
                             <?php if ($isAdminUser): ?>
-                                <span style="color:var(--amber); font-weight:700;">Admin</span>
+                                <span class="text-amber fw-700">Admin</span>
                             <?php else: ?>
                                 Customer
                             <?php endif; ?>
                         </td>
                         <td>
                             <?php if ($isMe): ?>
-                                <small style="color:var(--muted);">—</small>
+                                <small class="text-muted">—</small>
                             <?php elseif ($isAdminUser): ?>
                                 <?php if ($adminCount > 1): ?>
                                     <form method="POST" onsubmit="return confirm(<?= e(json_encode('Remove admin rights from ' . $u['full_name'] . '?')) ?>);">
@@ -118,4 +113,4 @@ $adminCount = count(array_filter($users, fn($u) => $u['role'] === 'admin'));
         </table>
     </div>
 </section>
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../../includes/footer.php'; ?>

@@ -1,6 +1,5 @@
 <?php
-require_once __DIR__ . '/includes/config.php';
-require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -12,10 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user = $stmt->fetch();
 
     if ($user && password_verify($password, $user['password_hash'])) {
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['user_name'] = $user['full_name'];
-        $_SESSION['user_email'] = $user['email'];
-        $_SESSION['user_role'] = $user['role'];
+        loginUser($user);
         header($user['role'] === 'admin' ? 'Location: /admin/index.php' : 'Location: /account.php');
         exit;
     } else {
@@ -24,20 +20,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $pageTitle = 'Sign In | Artisan & Co.';
-require_once __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/../includes/header.php';
 ?>
 <section class="section">
     <div class="container">
         <div class="form-card">
-            <h2 style="font-family:var(--serif); color:var(--forest); margin-bottom:18px;">Welcome Back</h2>
+            <h2 class="heading-serif mb-18">Welcome Back</h2>
             <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
             <form method="POST">
+                <?= csrfField() ?>
                 <div class="form-group"><label>Email Address</label><input type="email" name="email" required></div>
                 <div class="form-group"><label>Password</label><input type="password" name="password" required></div>
-                <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
+                <button type="submit" class="btn btn-primary w-full">Sign In</button>
             </form>
-            <p style="margin-top:14px; font-size:0.88rem; text-align:center;">New here? <a href="/register.php" style="color:var(--terracotta); font-weight:600;">Create an account</a></p>
+            <p class="mt-14 text-note text-center">New here? <a class="text-accent fw-600" href="/register.php">Create an account</a></p>
         </div>
     </div>
 </section>
-<?php require_once __DIR__ . '/includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>

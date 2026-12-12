@@ -1,6 +1,5 @@
 <?php
-require_once __DIR__ . '/includes/config.php';
-require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -20,10 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $pdo->prepare("INSERT INTO profiles (full_name, email, password_hash, role) VALUES (:name, :email, :hash, 'customer')");
             $stmt->execute([':name' => $name, ':email' => $email, ':hash' => $hash]);
 
-            $_SESSION['user_id'] = $pdo->lastInsertId();
-            $_SESSION['user_name'] = $name;
-            $_SESSION['user_email'] = $email;
-            $_SESSION['user_role'] = 'customer';
+            loginUser(['id' => $pdo->lastInsertId(), 'full_name' => $name, 'email' => $email]);
             header('Location: /account.php');
             exit;
         }
@@ -31,21 +27,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $pageTitle = 'Create Account | Artisan & Co.';
-require_once __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/../includes/header.php';
 ?>
 <section class="section">
     <div class="container">
         <div class="form-card">
-            <h2 style="font-family:var(--serif); color:var(--forest); margin-bottom:18px;">Create an Account</h2>
+            <h2 class="heading-serif mb-18">Create an Account</h2>
             <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
             <form method="POST">
+                <?= csrfField() ?>
                 <div class="form-group"><label>Full Name</label><input type="text" name="full_name" required></div>
                 <div class="form-group"><label>Email Address</label><input type="email" name="email" required></div>
                 <div class="form-group"><label>Password (min 6 characters)</label><input type="password" name="password" required></div>
-                <button type="submit" class="btn btn-primary" style="width:100%;">Register</button>
+                <button type="submit" class="btn btn-primary w-full">Register</button>
             </form>
-            <p style="margin-top:14px; font-size:0.88rem; text-align:center;">Already registered? <a href="/login.php" style="color:var(--terracotta); font-weight:600;">Sign in</a></p>
+            <p class="mt-14 text-note text-center">Already registered? <a class="text-accent fw-600" href="/login.php">Sign in</a></p>
         </div>
     </div>
 </section>
-<?php require_once __DIR__ . '/includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>

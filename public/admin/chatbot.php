@@ -1,6 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../../includes/bootstrap.php';
 requireAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -21,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $pageTitle = 'Manage Chatbot FAQs | Admin';
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../../includes/header.php';
 $faqs = $pdo->query("SELECT * FROM chatbot_faq ORDER BY id DESC")->fetchAll();
 ?>
 <section class="section">
@@ -30,13 +29,14 @@ $faqs = $pdo->query("SELECT * FROM chatbot_faq ORDER BY id DESC")->fetchAll();
             <h2>Manage Chatbot FAQs</h2>
             <a href="/admin/index.php" class="btn btn-outline">&larr; Dashboard</a>
         </div>
-        <div class="form-card" style="max-width:none; margin-bottom:36px;">
-            <form method="POST" style="display:grid; grid-template-columns: 1fr 2fr; gap:14px;">
+        <div class="form-card card-wide mb-36">
+            <form class="admin-form-grid admin-form-grid-faq" method="POST">
+                <?= csrfField() ?>
                 <input type="hidden" name="action" value="create">
                 <div class="form-group"><label>Keyword</label><input type="text" name="keyword" required></div>
                 <div class="form-group"><label>Question</label><input type="text" name="question" required></div>
-                <div class="form-group" style="grid-column:1/-1;"><label>Answer</label><textarea name="answer" rows="2" required></textarea></div>
-                <div style="grid-column:1/-1; text-align:right;"><button type="submit" class="btn btn-primary">Save FAQ</button></div>
+                <div class="form-group span-all"><label>Answer</label><textarea name="answer" rows="2" required></textarea></div>
+                <div class="span-all text-right"><button type="submit" class="btn btn-primary">Save FAQ</button></div>
             </form>
         </div>
         <table class="data-table">
@@ -49,9 +49,10 @@ $faqs = $pdo->query("SELECT * FROM chatbot_faq ORDER BY id DESC")->fetchAll();
                         <td><?= e($f['answer']) ?></td>
                         <td>
                             <form method="POST">
+                                <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="id" value="<?= (int)$f['id'] ?>">
-                                <button type="submit" class="btn btn-outline" style="padding:5px 10px;">Delete</button>
+                                <button type="submit" class="btn btn-outline btn-xxs">Delete</button>
                             </form>
                         </td>
                     </tr>
@@ -60,4 +61,4 @@ $faqs = $pdo->query("SELECT * FROM chatbot_faq ORDER BY id DESC")->fetchAll();
         </table>
     </div>
 </section>
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../../includes/footer.php'; ?>
